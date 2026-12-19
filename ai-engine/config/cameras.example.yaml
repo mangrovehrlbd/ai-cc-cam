@@ -1,0 +1,28 @@
+# Offline development camera configuration (CONFIG_SOURCE=file).
+# Copy to config/cameras.local.yaml (git-ignored). Same shape as the backend's
+# GET /api/v1/internal/cameras/config. Coordinates are normalised 0..1, origin top-left.
+# In production use CONFIG_SOURCE=backend: cameras, zones and lines are managed in the backend.
+cameras:
+  - id: 11111111-1111-4111-8111-111111111111     # must be a real camera UUID if events are sent
+    name: Laptop webcam
+    camera_type: WEBCAM                            # WEBCAM | USB_CAMERA | IP_CAMERA
+    source_identifier: "0"                         # device index, or a video file path for testing
+    zone_id: null
+    processing_config: {fps: 8}
+    config_version: 1
+    zone_regions:
+      - zone_id: 22222222-2222-4222-8222-222222222222
+        zone_name: Desk area
+        polygon: [[0.05, 0.45], [0.60, 0.45], [0.60, 0.98], [0.05, 0.98]]
+    crossing_lines:
+      - line_id: door
+        name: Door
+        start: [0.70, 0.10]
+        end: [0.70, 0.95]
+        entry_side: left    # sides are relative to the start->end direction: for this downward line
+                            # "left" is the right half of the image, so walking left->right = ENTRY.
+                            # The preview arrow always points to the entry side (draw_regions.py computes it).
+  # - id: 33333333-3333-4333-8333-333333333333
+  #   name: Gate RTSP
+  #   camera_type: IP_CAMERA
+  #   stream_url: rtsp://user:password@192.168.1.64:554/Streaming/Channels/102   # never commit real credentials

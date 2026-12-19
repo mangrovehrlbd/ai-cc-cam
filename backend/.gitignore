@@ -1,0 +1,14 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.env
+media/photos/*
+media/evidence/*
+!media/**/.gitkeep
+*.sqlite3
+
+# local SQLite development database
+*.db
+*.db-wal
+*.db-shm
