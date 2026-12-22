@@ -157,7 +157,7 @@ export function EnrolFaceDialog({ profileId, onDone }: { profileId: string; onDo
           <ScanFace /> Enrol face
         </Button>
       </DialogTrigger>
-      <DialogContent className="sm:max-w-xl">
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>Enrol face</DialogTitle>
           <DialogDescription>
