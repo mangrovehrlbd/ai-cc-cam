@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { EnrolFaceDialog } from "@/features/employees/enrol-face-dialog";
 import { ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -19,11 +20,12 @@ import { fmtDateTime, fmtPercent } from "@/lib/format";
 import { useAction } from "@/lib/hooks";
 
 /**
- * Face enrolment status. Consent is recorded here; the template itself is created on the AI engine
- * (enrol tool or control API) and never reaches the browser.
+ * Face enrolment. Consent is recorded here; photos are then sent (webcam or upload) through the authenticated proxy
+ * to the AI engine, which builds the template in memory. The template never reaches the browser.
  */
 export function FaceProfiles({ employeeId, active }: { employeeId: string; active: boolean }) {
   const { can } = useAuth();
+  const qc = useQueryClient();
   const query = useQuery({
     queryKey: ["employees", employeeId, "face-profiles"],
     queryFn: () => api<FaceProfile[]>(`/employees/${employeeId}/face-profiles`),
@@ -82,9 +84,12 @@ export function FaceProfiles({ employeeId, active }: { employeeId: string; activ
                     </p>
                   )}
                   {p.status === "PENDING" && (
-                    <p className="text-xs text-muted-foreground">
-                      Waiting for enrolment on the AI engine: <code className="text-foreground">python -m app.tools.enroll --profile-id {p.id} --webcam 0</code>
-                    </p>
+                    <div className="space-y-1.5">
+                      <p className="text-xs text-muted-foreground">Consent recorded. Add photos to finish enrolment.</p>
+                      {can(P.BIOMETRICS_MANAGE) && (
+                        <EnrolFaceDialog profileId={p.id} onDone={() => qc.invalidateQueries({ queryKey: ["employees", employeeId, "face-profiles"] })} />
+                      )}
+                    </div>
                   )}
                   {p.failure_reason && <p className="text-xs text-brand">Failed: {p.failure_reason}</p>}
                   {p.revoked_reason && <p className="text-xs text-muted-foreground">Revoked: {p.revoked_reason}</p>}

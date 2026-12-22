@@ -18,7 +18,11 @@ const RULES: { method: "GET" | "POST"; pattern: RegExp; perm: string }[] = [
   { method: "GET", pattern: new RegExp(`^cameras/${UUID}/preview\\.jpg$`), perm: "cameras:read" },
   { method: "GET", pattern: /^events\/recent$/, perm: "events:read" },
   { method: "POST", pattern: new RegExp(`^cameras/${UUID}/test-event$`), perm: "cameras:write" },
+  // Face enrolment: multipart images, forwarded in memory only (never logged or stored here).
+  { method: "POST", pattern: new RegExp(`^enrollments/${UUID}$`), perm: "biometrics:manage" },
 ];
+
+const MAX_ENROLL_BODY_BYTES = 40 * 1024 * 1024;
 
 // Short cache of validated tokens so 1-2 preview frames per second do not hit /auth/me every time.
 const tokenCache = new Map<string, { perms: Set<string>; until: number }>();
@@ -56,6 +60,25 @@ async function handle(request: Request, ctx: RouteContext<"/api/engine/[...path]
     return error(503, "engine_not_configured", "AI engine connection is not configured (AI_ENGINE_URL / AI_ENGINE_CONTROL_KEY)");
   }
 
+  const isEnroll = joined.startsWith("enrollments/");
+  const contentType = request.headers.get("content-type") ?? "";
+  let payload: BodyInit | undefined;
+  if (method === "POST") {
+    if (isEnroll) {
+      if (!contentType.startsWith("multipart/form-data")) {
+        return error(415, "unsupported_media_type", "Send the images as multipart form data");
+      }
+      if (Number(request.headers.get("content-length") ?? "0") > MAX_ENROLL_BODY_BYTES) {
+        return error(413, "too_large", "Images are too large");
+      }
+      const buf = await request.arrayBuffer();
+      if (buf.byteLength > MAX_ENROLL_BODY_BYTES) return error(413, "too_large", "Images are too large");
+      payload = buf;
+    } else {
+      payload = await request.text();
+    }
+  }
+
   const search = new URL(request.url).search;
   let upstream: Response;
   try {
@@ -63,11 +86,11 @@ async function handle(request: Request, ctx: RouteContext<"/api/engine/[...path]
       method,
       headers: {
         "X-Control-Key": ENGINE_KEY,
-        ...(method === "POST" ? { "Content-Type": "application/json" } : {}),
+        ...(method === "POST" ? { "Content-Type": isEnroll ? contentType : "application/json" } : {}),
       },
-      body: method === "POST" ? await request.text() : undefined,
+      body: payload,
       cache: "no-store",
-      signal: AbortSignal.timeout(5000),
+      signal: AbortSignal.timeout(isEnroll ? 60_000 : 5000),
     });
   } catch {
     return error(502, "engine_unavailable", "The AI engine is not reachable");
